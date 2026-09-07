@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "ru.ranazy.tacz_firstaid_new_compat.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "tacz_firstaid_new_compat.refmap.json",
+  "mixins": [
+    "EntityKineticBulletHitCaptureMixin",
+    "EntityUtilMixin",
+    "FirstAidDamageDistributionMixin"
+  ],
+  "client": ["client.BodypartDebugRendererMixin"],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
