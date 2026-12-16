@@ -1,12 +1,11 @@
 plugins {
-    id 'java'
-    id 'net.minecraftforge.gradle' version '6.0.54'
-    id 'org.parchmentmc.librarian.forgegradle' version '1.+'
-    id 'org.spongepowered.mixin' version '0.7-SNAPSHOT'
+    id 'java-library'
+    id 'net.neoforged.moddev.legacyforge' version '2.0.150'
 }
 
 version = project.mod_version
 group = project.maven_group
+layout.buildDirectory = layout.projectDirectory.dir('.cache/build')
 
 base {
     archivesName = project.archives_base_name
@@ -16,75 +15,79 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(17)
 }
 
-mixin {
-    add sourceSets.main, 'tacz_firstaid_new_compat.refmap.json'
-    config 'tacz_firstaid_new_compat.mixins.json'
-}
+legacyForge {
+    version = "${minecraft_version}-${forge_version}"
+    addModdingDependenciesTo(sourceSets.test)
 
-minecraft {
-    mappings channel: 'parchment', version: "${parchment_version}-${minecraft_version}"
+    parchment {
+        minecraftVersion = project.minecraft_version
+        mappingsVersion = project.parchment_version
+    }
+
+    mods {
+        tacz_firstaid_new_compat {
+            sourceSet(sourceSets.main)
+        }
+        tacz_firstaid_new_compat_tests {
+            sourceSet(sourceSets.test)
+        }
+    }
 
     runs {
         configureEach {
-            workingDirectory project.file('run')
-            property 'forge.logging.markers', 'REGISTRIES'
-            property 'forge.logging.console.level', 'debug'
-
-            mods {
-                tacz_firstaid_new_compat {
-                    source sourceSets.main
-                }
-            }
+            gameDirectory = project.file('.cache/run')
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.DEBUG
         }
 
         client {
-            property 'forge.enabledGameTestNamespaces', 'tacz_firstaid_new_compat'
+            client()
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
         server {
-            property 'forge.enabledGameTestNamespaces', 'tacz_firstaid_new_compat'
-            args '--nokogui'
+            server()
+            programArgument '--nogui'
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
         }
 
         gameTestServer {
-            property 'forge.enabledGameTestNamespaces', project.mod_id
-            mods {
-                tacz_firstaid_new_compat {
-                    source sourceSets.test
-                }
-            }
+            type = 'gameTestServer'
+            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+            loadedMods = [mods.tacz_firstaid_new_compat, mods.tacz_firstaid_new_compat_tests]
         }
     }
+}
+
+mixin {
+    add sourceSets.main, 'tacz_firstaid_new_compat.refmap.json'
+    config 'tacz_firstaid_new_compat.mixins.json'
 }
 
 repositories {
     flatDir { dirs '.cache/deps' }
     mavenCentral()
     maven {
-        url 'https://repo.spongepowered.org/repository/maven-public'
+        url 'https://maven.minecraftforge.net/'
         content { includeGroup 'org.spongepowered' }
     }
 }
 
 dependencies {
-    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    annotationProcessor variantOf(libs.org.spongepowered.mixin) { classifier 'processor' }
-
-    // TacZ dependency
-    implementation fg.deobf("local:tacz-1.20.1:${tacz_version}")
+    modImplementation "local:tacz-forge-1.20.1:${tacz_version}"
 
     // LRarmor остаётся необязательным модом; отдельный прогон включает его и GeckoLib.
-    compileOnly fg.deobf("local:lrarmor-1.20.1:0.1.4.4")
+    modCompileOnly "local:lrarmor-1.20.1:0.1.4.4"
     if (project.hasProperty('lrarmor')) {
-        runtimeOnly fg.deobf("local:lrarmor-1.20.1:0.1.4.4")
-        runtimeOnly fg.deobf("local:geckolib-forge-1.20.1:4.8.4")
-        testImplementation fg.deobf("local:lrarmor-1.20.1:0.1.4.4")
+        modRuntimeOnly "local:lrarmor-1.20.1:0.1.4.4"
+        modRuntimeOnly "local:geckolib-forge-1.20.1:4.8.4"
+        testImplementation files('.cache/deps/lrarmor-1.20.1-0.1.4.4.jar')
         sourceSets.test.java.srcDir('src/lrarmorTest/java')
     }
 
-    // FirstAid dependency
-    implementation fg.deobf("local:firstaid:${firstaid_version}")
+    modImplementation "local:firstaid:${firstaid_version}"
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -111,6 +114,4 @@ jar {
             'MixinConfigs': 'tacz_firstaid_new_compat.mixins.json'
         ])
     }
-
-    finalizedBy 'reobfJar'
 }

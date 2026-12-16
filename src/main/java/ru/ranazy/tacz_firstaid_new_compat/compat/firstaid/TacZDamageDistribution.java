@@ -6,14 +6,16 @@ import ichttt.mods.firstaid.api.damagesystem.AbstractDamageablePart;
 import ichttt.mods.firstaid.api.damagesystem.AbstractPlayerDamageModel;
 import ichttt.mods.firstaid.api.distribution.IDamageDistributionAlgorithm;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
+import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import ichttt.mods.firstaid.common.util.ArmorUtils;
 import ichttt.mods.firstaid.common.util.CommonUtils;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.common.ForgeHooks;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.ForgeHooks;
+
 import javax.annotation.Nullable;
 
 /**
@@ -48,7 +50,13 @@ public class TacZDamageDistribution implements IDamageDistributionAlgorithm {
             return damage;
         }
 
-        float currentDamage = damage;
+        float currentDamage = consumeGlobalAbsorption(player, damage);
+        if (currentDamage <= 0F) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                CommonUtils.syncDamageModel(serverPlayer);
+            }
+            return 0F;
+        }
 
         EnumPlayerPart hitPart = capturedPart;
         if (hitPart == null) {
@@ -59,16 +67,13 @@ public class TacZDamageDistribution implements IDamageDistributionAlgorithm {
             }
         }
 
-        // Determine armor slot based on custom mapping
         EquipmentSlot armorSlot = getMappedSlot(hitPart);
 
-        // Apply armor absorption
         currentDamage = ArmorUtils.applyArmor(player, player.getItemBySlot(armorSlot), source, currentDamage, armorSlot);
         if (currentDamage <= 0F) {
             return 0F;
         }
 
-        // Apply enchantment modifiers
         currentDamage = ArmorUtils.applyEnchantmentModifiers(player, armorSlot, source, currentDamage);
         // Как в First Aid: бонусы модов применяются после брони, до повреждения части.
         if (currentDamage > 0F) {
@@ -78,49 +83,49 @@ public class TacZDamageDistribution implements IDamageDistributionAlgorithm {
             return 0F;
         }
 
-        // Apply damage to the specific part
         AbstractDamageablePart part = damageModel.getFromEnum(hitPart);
-
-        // FirstAid often leaves 1HP if configuration allows
+        float multiplier = (damageModel instanceof PlayerDamageModel pdm)
+                ? pdm.getIncomingPartDamageMultiplier(part) : 1.0f;
+        float scaledDamage = currentDamage * multiplier;
         float minHealth = (part.canCauseDeath && FirstAidConfig.SERVER.useFriendlyRandomDistribution.get()) ? 1.0f : 0f;
 
-        float undelivered = part.damage(currentDamage, player, addStat, minHealth);
+        float undeliveredScaled = part.damage(scaledDamage, player, addStat, minHealth);
+        float undelivered = multiplier > 0F ? undeliveredScaled / multiplier : 0F;
 
-        // Sync to client
         if (player instanceof ServerPlayer serverPlayer) {
             CommonUtils.syncPart(serverPlayer, part);
         }
 
         if (undelivered > 0 && hitPart != EnumPlayerPart.BODY && hitPart != EnumPlayerPart.HEAD) {
-            // Apply spillover to body
             SpilloverHandler.applySpillover(player, hitPart, undelivered, false);
         }
 
-        // We return 0 as we've already handled the "excess" via spillover logic
         return 0f;
     }
 
-    /**
-     * Maps a body part to an equipment slot for armor protection calculation,
-     * following the user's specific protection requirements.
-     */
-    private EquipmentSlot getMappedSlot(EnumPlayerPart part) {
-        switch (part) {
-            case HEAD:
-                return EquipmentSlot.HEAD;
-            case BODY:
-            case LEFT_ARM:
-            case RIGHT_ARM:
-                return EquipmentSlot.CHEST;
-            case LEFT_LEG:
-            case RIGHT_LEG:
-                return EquipmentSlot.LEGS;
-            case LEFT_FOOT:
-            case RIGHT_FOOT:
-                return EquipmentSlot.FEET;
-            default:
-                return EquipmentSlot.CHEST;
+    static float consumeGlobalAbsorption(Player player, float damage) {
+        if (damage <= 0F) {
+            return 0F;
         }
+        float absorption = player.getAbsorptionAmount();
+        if (absorption <= 0F) {
+            return damage;
+        }
+        if (absorption >= damage) {
+            player.setAbsorptionAmount(absorption - damage);
+            return 0F;
+        }
+        player.setAbsorptionAmount(0F);
+        return damage - absorption;
+    }
+
+    private EquipmentSlot getMappedSlot(EnumPlayerPart part) {
+        return switch (part) {
+            case HEAD -> EquipmentSlot.HEAD;
+            case BODY, LEFT_ARM, RIGHT_ARM -> EquipmentSlot.CHEST;
+            case LEFT_LEG, RIGHT_LEG -> EquipmentSlot.LEGS;
+            case LEFT_FOOT, RIGHT_FOOT -> EquipmentSlot.FEET;
+        };
     }
 
     @Override

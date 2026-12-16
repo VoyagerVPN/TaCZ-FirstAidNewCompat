@@ -35,6 +35,9 @@ desktop.ini
 
 # Project-local cache
 .cache/
+.temp/
+.lab/
+.socraticodeignore
 
 # Local credentials and diagnostics
 .env

@@ -1,16 +1,16 @@
 {
   "mods": [
     {
-      "path": ".cache/deps/firstaid-1.3.1-hotfix20181682026+forge1.20.1.jar",
-      "url": "https://cdn.modrinth.com/data/yNbhkSj2/versions/eBaMj8Iw/firstaid-1.3.1-hotfix20181682026%2Bforge1.20.1.jar",
+      "path": ".cache/deps/firstaid-1.3.7+forge1.20.1.jar",
+      "url": "https://cdn.modrinth.com/data/yNbhkSj2/versions/vbEMPuvl/firstaid-1.3.7%2Bforge1.20.1.jar",
       "algorithm": "SHA512",
-      "hash": "d7efcc22dd90f6c501efdc6cf3fd9944e34b6f2c8b7c0be6a11d5fd33f7a8df6852cb929b8ebcdedc67a17ac20f11d652383f99f5935b44de1245f3a16b2bdc5"
+      "hash": "f5fcec66639c79b218c35543a8a928b418e0a3ac2ea8246a069cb1aa838b940259d03116e06617f9c7c9e202120b2d81540d70701a601dc3e5dd867f7063ccbb"
     },
     {
-      "path": ".cache/deps/tacz-1.20.1-1.1.8-hotfix.jar",
-      "url": "https://cdn.modrinth.com/data/SzzJttH8/versions/yOVIzIJR/tacz-1.20.1-1.1.8-hotfix.jar",
+      "path": ".cache/deps/tacz-forge-1.20.1-1.2.0-hotfix2.jar",
+      "url": "https://cdn.modrinth.com/data/SzzJttH8/versions/AZ6eoM0j/tacz-forge-1.20.1-1.2.0-hotfix2.jar",
       "algorithm": "SHA512",
-      "hash": "bf35bd51dfe39fdffc3f4f7b6695e85348b64807e2977bca813decdfbe4c2d7cd5e15c437e42a012aaa067e271b02cd92f3d32e4fa08d36fedc141e668a115c6"
+      "hash": "1b44bcf7a6ffd6d2b4b48c2933ae0c290c5c6f127a7b92d6496f934daf1681cfd4d96b050b7632aa07a283e3aa10dc5f70b0e0f35e1f830f511b9a4643a9d81f"
     },
     {
       "path": ".cache/deps/lrarmor-1.20.1-0.1.4.4.jar",

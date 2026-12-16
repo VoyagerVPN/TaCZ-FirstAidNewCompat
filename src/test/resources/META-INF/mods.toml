@@ -1,0 +1,9 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="tacz_firstaid_new_compat_tests"
+version="1.0.0"
+displayName="TaCZ First Aid New Compat GameTests"
+description="GameTest suite for TaCZ First Aid New Compat"

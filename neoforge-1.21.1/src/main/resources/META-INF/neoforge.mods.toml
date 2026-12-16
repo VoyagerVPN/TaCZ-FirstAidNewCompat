@@ -1,0 +1,46 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="tacz_firstaid_new_compat"
+version="${version}"
+displayName="[TaCZ] First Aid New Compat"
+description='''
+Compatibility mod that enables precise 3D hitbox-based damage distribution
+when using TacZ (Timeless and Classics Zero) with First Aid New on NeoForge 1.21.1.
+'''
+credits="Ranazy"
+authors="Ranazy"
+displayURL="https://github.com/VoyagerVPN/TaCZ-FirstAidNewCompat"
+
+[[mixins]]
+config="tacz_firstaid_new_compat.mixins.json"
+
+[[dependencies.tacz_firstaid_new_compat]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.219,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tacz_firstaid_new_compat]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tacz_firstaid_new_compat]]
+modId="tacz"
+type="required"
+versionRange="[1.2.0,)"
+ordering="AFTER"
+side="BOTH"
+
+[[dependencies.tacz_firstaid_new_compat]]
+modId="firstaid"
+type="required"
+versionRange="[1.3.7+neoforge1.21.1,)"
+ordering="AFTER"
+side="BOTH"

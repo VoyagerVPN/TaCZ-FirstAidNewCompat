@@ -25,7 +25,17 @@ public class EntityUtilMixin {
         return projectile instanceof EntityKineticBullet ? 2.0 : radius;
     }
 
-    @Inject(method = "getHitResult", at = @At("HEAD"), cancellable = true)
+    /**
+     * Инъекция после проверок isBulletDamageIgnored и IGNORE_TEAM_FRIENDLY_FIRE в TaCZ 1.2.0.
+     */
+    @Inject(
+        method = "getHitResult",
+        at = @At(
+            value = "INVOKE",
+            target = "Lcom/tacz/guns/util/HitboxHelper;getFixedBoundingBox(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/AABB;"
+        ),
+        cancellable = true
+    )
     private static void tacZ_firstaid$intersectParts(Projectile projectile, Entity entity, Vec3 start, Vec3 end,
             CallbackInfoReturnable<EntityKineticBullet.EntityResult> cir) {
         if (!(projectile instanceof EntityKineticBullet) || !(entity instanceof Player player)

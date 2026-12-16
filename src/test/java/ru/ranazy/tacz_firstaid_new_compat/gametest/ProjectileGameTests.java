@@ -1,7 +1,10 @@
-package ru.ranazy.tacz_firstaid_new_compat;
+package ru.ranazy.tacz_firstaid_new_compat.gametest;
+
+import ru.ranazy.tacz_firstaid_new_compat.TaCZFirstAidNewCompat;
 
 import com.tacz.guns.api.GunProperties;
 import com.tacz.guns.api.event.common.EntityHurtByGunEvent;
+import com.tacz.guns.config.common.AmmoConfig;
 import ichttt.mods.firstaid.FirstAidConfig;
 import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import net.minecraft.core.BlockPos;
@@ -31,6 +34,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Scoreboard;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -44,7 +49,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static ru.ranazy.tacz_firstaid_new_compat.DamageGameTests.assertHealth;
+import static ru.ranazy.tacz_firstaid_new_compat.gametest.DamageGameTests.assertHealth;
 
 @GameTestHolder(TaCZFirstAidNewCompat.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -101,7 +106,8 @@ public final class ProjectileGameTests {
                     helper.assertTrue(target.getBoundingBox().clip(start, start.add(velocity)).isEmpty(),
                             "Регрессия должна обходить белый AABB");
                     fire(helper, start, velocity, 10, pierce);
-                    assertHealth(helper, model, EnumPlayerPart.BODY, 90);
+                    // В First Aid New 1.3.7 критически лежачий игрок получает 0.1x урона по BODY.
+                    assertHealth(helper, model, EnumPlayerPart.BODY, 99);
                 }
             }
             helper.succeed();
@@ -248,10 +254,10 @@ public final class ProjectileGameTests {
             helper.assertTrue(model.isCriticalDowned() && target.isAlive(), "Ранение головы должно вызвать критическое состояние");
             helper.assertTrue(model.rescueFromCriticalState(target, null, false), "New должен позволить спасение");
             helper.assertTrue(!model.isUnconscious() && model.HEAD.currentHealth > 0, "Спасение должно восстановить сознание и голову");
-            fire(helper, target.position().add(0, 1.65, -2), new Vec3(0, 0, 4), 20, 1);
+            fire(helper, target.position().add(0, 1.65, -2), new Vec3(0, 0, 4), model.HEAD.currentHealth, 1);
             helper.assertTrue(model.isCriticalDowned() && target.isAlive(), "Повторное ранение должно снова вызвать падение");
             // Диагональ проходит через грудь лежащей модели и через общий коллайдер New.
-            fire(helper, target.position().add(0, 0.6, 2), new Vec3(0, -0.6, -2), 500, 1);
+            fire(helper, target.position().add(0, 0.6, 2), new Vec3(0, -0.6, -2), 2000, 1);
             helper.assertTrue(!target.isAlive(), "Разрушение второй жизненно важной части должно вызвать смерть: "
                     + java.util.Arrays.stream(EnumPlayerPart.values()).map(part -> part + "=" + model.getFromEnum(part).currentHealth).toList());
             helper.succeed();
@@ -506,6 +512,104 @@ public final class ProjectileGameTests {
         }
     }
 
+    @GameTest(template = "empty")
+    public static void globalAbsorptionProtectsAgainstBulletAndExplosion(GameTestHelper helper) {
+        ServerPlayer target = createTarget(helper);
+        AbstractPlayerDamageModel model = CommonUtils.getDamageModel(target);
+        try {
+            target.setAbsorptionAmount(12);
+            fire(helper, target.position().add(0.25, 1.1, -2), new Vec3(0, 0, 4), 20, 1);
+            helper.assertTrue(target.getAbsorptionAmount() == 0, "Поглощение должно полностью израсходоваться пулей");
+            assertHealth(helper, model, EnumPlayerPart.LEFT_ARM, 92);
+
+            resetHealth(target);
+            target.setAbsorptionAmount(100);
+            Vec3 center = target.position().add(0.3, 1.1, 0);
+            helper.getLevel().explode(null, center.x, center.y, center.z, 2, Level.ExplosionInteraction.NONE);
+            helper.assertTrue(target.getAbsorptionAmount() < 100, "Взрыв должен расходовать глобальное поглощение");
+            for (EnumPlayerPart part : EnumPlayerPart.values()) {
+                assertHealth(helper, model, part, 100);
+            }
+            helper.succeed();
+        } finally {
+            target.setAbsorptionAmount(0);
+            target.discard();
+        }
+    }
+
+    @GameTest(template = "empty")
+    public static void teamFriendlyFireIsRespectedByEntityUtilMixin(GameTestHelper helper) {
+        ServerPlayer target = createTarget(helper);
+        ServerPlayer shooter = DamageGameTests.createPlayer(helper);
+        Scoreboard scoreboard = helper.getLevel().getScoreboard();
+        String teamName = "tacz_new_compat_ff_test";
+        PlayerTeam team = scoreboard.getPlayerTeam(teamName);
+        if (team == null) {
+            team = scoreboard.addPlayerTeam(teamName);
+        }
+        boolean previousConfig = AmmoConfig.IGNORE_TEAM_FRIENDLY_FIRE.get();
+        try {
+            AmmoConfig.IGNORE_TEAM_FRIENDLY_FIRE.set(true);
+            team.setAllowFriendlyFire(false);
+            scoreboard.addPlayerToTeam(target.getScoreboardName(), team);
+            scoreboard.addPlayerToTeam(shooter.getScoreboardName(), team);
+
+            fireWithShooter(helper, shooter, target.position().add(0.25, 1.1, -2), new Vec3(0, 0, 4), 20, 1);
+            assertHealth(helper, CommonUtils.getDamageModel(target), EnumPlayerPart.LEFT_ARM, 100);
+
+            team.setAllowFriendlyFire(true);
+            fireWithShooter(helper, shooter, target.position().add(0.25, 1.1, -2), new Vec3(0, 0, 4), 20, 1);
+            assertHealth(helper, CommonUtils.getDamageModel(target), EnumPlayerPart.LEFT_ARM, 80);
+            helper.succeed();
+        } finally {
+            AmmoConfig.IGNORE_TEAM_FRIENDLY_FIRE.set(previousConfig);
+            scoreboard.removePlayerTeam(team);
+            target.discard();
+        }
+    }
+
+    @GameTest(template = "empty")
+    public static void footBulletSpilloverFlowsThroughLegAndRespectsBrokenLegRatio(GameTestHelper helper) {
+        ServerPlayer target = createTarget(helper);
+        AbstractPlayerDamageModel model = CommonUtils.getDamageModel(target);
+        try {
+            model.LEFT_FOOT.currentHealth = 0;
+            model.LEFT_LEG.currentHealth = 4;
+            fire(helper, target.position().add(0.1, 0.075, -2), new Vec3(0, 0, 4), 20, 1);
+            assertHealth(helper, model, EnumPlayerPart.LEFT_FOOT, 0);
+            assertHealth(helper, model, EnumPlayerPart.LEFT_LEG, 0);
+            assertHealth(helper, model, EnumPlayerPart.BODY, 90);
+
+            resetHealth(target);
+            model.LEFT_FOOT.currentHealth = 0;
+            model.LEFT_LEG.currentHealth = 0;
+            fire(helper, target.position().add(0.1, 0.075, -2), new Vec3(0, 0, 4), 20, 1);
+            assertHealth(helper, model, EnumPlayerPart.BODY, 92);
+            helper.succeed();
+        } finally {
+            target.discard();
+        }
+    }
+
+    @GameTest(template = "empty")
+    public static void friendlyModeProtectsLimbSpilloverToBody(GameTestHelper helper) {
+        ServerPlayer target = createTarget(helper);
+        PlayerDamageModel model = (PlayerDamageModel) CommonUtils.getDamageModel(target);
+        boolean friendly = FirstAidConfig.SERVER.useFriendlyRandomDistribution.get();
+        try {
+            FirstAidConfig.SERVER.useFriendlyRandomDistribution.set(true);
+            model.LEFT_ARM.currentHealth = 0;
+            model.BODY.currentHealth = 2;
+            fire(helper, target.position().add(0.25, 1.1, -2), new Vec3(0, 0, 4), 20, 1);
+            assertHealth(helper, model, EnumPlayerPart.BODY, 1);
+            helper.assertTrue(!model.isCriticalDowned(), "Friendly-режим должен защищать корпус при переливе с руки");
+            helper.succeed();
+        } finally {
+            FirstAidConfig.SERVER.useFriendlyRandomDistribution.set(friendly);
+            target.discard();
+        }
+    }
+
     static void equip(ServerPlayer target, EquipmentSlot slot, ItemStack stack) {
         target.getAttributes().removeAttributeModifiers(target.getItemBySlot(slot).getAttributeModifiers(slot));
         target.setItemSlot(slot, stack);
@@ -532,10 +636,14 @@ public final class ProjectileGameTests {
     }
 
     static void fire(GameTestHelper helper, Vec3 start, Vec3 velocity, float damage, int pierce) {
+        fireWithShooter(helper, DamageGameTests.createPlayer(helper), start, velocity, damage, pierce);
+    }
+
+    static void fireWithShooter(GameTestHelper helper, ServerPlayer shooter, Vec3 start, Vec3 velocity, float damage, int pierce) {
         boolean pvp = helper.getLevel().getServer().isPvpAllowed();
         helper.getLevel().getServer().setPvpAllowed(true);
         try {
-            EntityKineticBullet bullet = bullet(helper, start, damage, pierce);
+            EntityKineticBullet bullet = bullet(helper, shooter, start, damage, pierce);
             try {
                 bullet.setDeltaMovement(velocity);
                 // Настоящий тик TaCZ сам ищет столкновение и вызывает урон; координату попадания не задаём.
@@ -548,16 +656,15 @@ public final class ProjectileGameTests {
         }
     }
 
-    private static EntityKineticBullet bullet(GameTestHelper helper, Vec3 start, float damage, int pierce) {
-        ServerPlayer shooter = DamageGameTests.createPlayer(helper);
+    private static EntityKineticBullet bullet(GameTestHelper helper, ServerPlayer shooter, Vec3 start, float damage, int pierce) {
         shooter.setPos(start.add(3, 0, 0));
         ResourceLocation gunId = new ResourceLocation("tacz", "ak47");
         var gunData = TimelessAPI.getCommonGunIndex(gunId).orElseThrow().getGunData();
         var gun = GunItemBuilder.create().setId(gunId).build();
         var cache = new AttachmentCacheProperty();
         cache.eval(gun, gunData);
-        cache.setCache(GunProperties.DAMAGE, new LinkedList<>(List.of(new ExtraDamage.DistanceDamagePair(1000, damage))));
-        cache.setCache(GunProperties.EFFECTIVE_RANGE, 1000f);
+        cache.setCache(GunProperties.DAMAGE, new LinkedList<>(List.of(new ExtraDamage.DistanceDamagePair(Float.POSITIVE_INFINITY, damage))));
+        cache.setCache(GunProperties.EFFECTIVE_RANGE, Float.POSITIVE_INFINITY);
         cache.setCache(GunProperties.ARMOR_IGNORE, 0.25f);
         cache.setCache(GunProperties.HEADSHOT_MULTIPLIER, 1f);
         cache.setCache(GunProperties.PIERCE, pierce);

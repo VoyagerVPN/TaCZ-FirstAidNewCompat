@@ -1,6 +1,7 @@
-param([switch]$SkipJdk)
+﻿param([switch]$SkipJdk)
 
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $projectRoot = $PSScriptRoot
 $lock = Get-Content (Join-Path $projectRoot 'dependencies.lock.json') -Raw | ConvertFrom-Json
 

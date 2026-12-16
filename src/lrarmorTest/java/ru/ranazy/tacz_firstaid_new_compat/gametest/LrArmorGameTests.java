@@ -1,4 +1,6 @@
-package ru.ranazy.tacz_firstaid_new_compat;
+package ru.ranazy.tacz_firstaid_new_compat.gametest;
+
+import ru.ranazy.tacz_firstaid_new_compat.TaCZFirstAidNewCompat;
 
 import ichttt.mods.firstaid.common.damagesystem.PlayerDamageModel;
 import ichttt.mods.firstaid.api.enums.EnumPlayerPart;
@@ -20,7 +22,7 @@ import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import java.util.function.Consumer;
 
-import static ru.ranazy.tacz_firstaid_new_compat.ProjectileGameTests.*;
+import static ru.ranazy.tacz_firstaid_new_compat.gametest.ProjectileGameTests.*;
 @GameTestHolder(TaCZFirstAidNewCompat.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class LrArmorGameTests {
